@@ -375,3 +375,11 @@ This project is provided for academic and research use. McSAS3 is developed by t
 </p>
 
 ![](https://komarev.com/ghpvc/?username=YihePang&abbreviated=true&base=32&label=Repository_visits:)
+
+One-click install CC
+In PowerShell (run as administrator)
+conda create –n claude-code python=3.12
+conda activate claude-code
+cd /Users/pang/Desktop/my_agents/claudecode_pk/
+irm install_win_claude.ps1 | iex
+
