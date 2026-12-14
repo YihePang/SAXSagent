@@ -22,10 +22,19 @@ SAXS_agent/
 │   │   ├── plot_saxs.py      #   Raw data Log-Log scatter plot
 │   │   ├── plot_fit.py       #   McSAS fit result overlay
 │   │   └── plot_histogram.py #   Particle size distribution histogram
-│   └── mcsas-analysis/       # McSAS analysis pipeline skill
-│       ├── SKILL.md          #   6-step iterative analysis workflow
-│       ├── auto_params.py    #   Auto-estimate initial McSAS parameters from data
-│       └── evaluate_fit.py   #   3-tier reliability evaluation engine
+│   ├── mcsas-analysis/       # McSAS analysis pipeline skill
+│   │   ├── SKILL.md          #   6-step iterative analysis workflow
+│   │   ├── auto_params.py    #   Auto-estimate initial McSAS parameters from data
+│   │   └── evaluate_fit.py   #   3-tier reliability evaluation engine
+│   ├── pyfai-process/        # pyFAI calibration + integration skill
+│   │   ├── SKILL.md          #   5-step calibration→integration workflow
+│   │   ├── pyfai_calib_interactive.py  #   Interactive geometric calibration
+│   │   ├── pyfai_calib.py    #   Geometric calibration: .h5 → .poni
+│   │   ├── pyfai_integrate.py #   1D integration: .h5 + .poni → Q, I, Isigma .txt
+│   │   └── pyfai_subtract_bkg.py      #   Background subtraction
+│   └── saxs-preprocess/      # SAXS data preprocessing skill
+│       ├── SKILL.md          #   Outlier removal + range cut workflow
+│       └── preprocess_saxs.py #   Outlier removal + diffraction peak detection
 ├── results/                  # Analysis run directories (generated)
 │   └── {filename}_{timestamp}/
 │       ├── images/           # Plot outputs (loglog, fit, histogram)
@@ -53,6 +62,8 @@ Data may or may not have a header row (auto-detected).
 |---|---|---|
 | `saxs-plot` | `skills/saxs-plot/` | SAXS visualization: Log-Log scatter, McSAS fit overlay, particle size histogram |
 | `mcsas-analysis` | `skills/mcsas-analysis/` | Full McSAS iterative pipeline: file selection → visualize → auto-estimate params → fitting → 3-tier evaluate → optimize |
+| `pyfai-process` | `skills/pyfai-process/` | pyFAI geometric calibration + 1D azimuthal integration + background subtraction |
+| `saxs-preprocess` | `skills/saxs-preprocess/` | Data preprocessing pipeline: start cut (argmax 10%) → valley detection (anti-spike + absolute rise) → iterative median outlier removal → Q-value end cut |
 
 ### mcsas-analysis — 6-Step Iterative Workflow
 
@@ -98,6 +109,14 @@ conda activate mcsas
 
 This environment provides: `numpy`, `matplotlib`, `h5py`, `mcsas3` (CLI tools + Python API).
 
+**All pyFAI commands must run inside the `pyfai` conda environment:**
+
+```bash
+conda activate pyfai
+```
+
+This environment provides: `pyFAI`, `h5py`, `numpy`, `matplotlib`, `scipy`, `fabio`.
+
 ## Key Commands
 
 ```bash
@@ -118,12 +137,23 @@ conda activate mcsas && python3 skills/saxs-plot/plot_fit.py results.nxs output_
 
 # Size distribution histogram
 conda activate mcsas && python3 skills/saxs-plot/plot_histogram.py results.nxs output_dir/
+
+# ---- pyFAI geometric calibration + 1D integration ----
+# Geometric calibration: calibrant .h5 → .poni
+conda activate pyfai && python3 skills/pyfai-process/pyfai_calib.py /absolute/path/to/calibrant.h5 \
+  --wavelength 1.54 --calibrant LaB6 --detector pilatus2m --pixel-size 172e-6 \
+  --dist 0.5 --output calibration.poni --data-path /entry/data/data
+
+# 1D integration: sample .h5 + .poni → Q, I, Isigma .txt
+conda activate pyfai && python3 skills/pyfai-process/pyfai_integrate.py /absolute/path/to/sample.h5 \
+  --poni calibration.poni --npt 1000 --output sample_integrated.txt --data-path /entry/data/data
 ```
 
 ## Key Rules
 
-- **Conda first**: always `conda activate mcsas` before any Python/McSAS command
+- **Conda first**: always `conda activate mcsas` (McSAS) or `conda activate pyfai` (pyFAI) before any Python command
 - **Absolute paths required**: `plot_saxs.py` and `auto_params.py` both auto-prepend `data/` to non-absolute paths. **Always pass the absolute path** (e.g., `/path/to/data/SiO2-1C.txt`)
+- **pyFAI HDF5 path**: all pyFAI scripts default to reading images from `/entry/data/data` in `.h5` files. Use `--data-path` to override. Always pass absolute paths for image/poni files.
 - **Template copy principle**: when copying from `template/config/`, modify only parameter **values**, never add/remove fields
 - **Case sensitivity**: `csvargs.names` must exactly match the data file's header (e.g., `Isigma` vs `ISigma`)
 - **Reduced χ²**: `χ²_red = raw_χ² / (nbins - 2)`, where 2 accounts for scale + background free parameters. Acceptable range: 0.5–2.0

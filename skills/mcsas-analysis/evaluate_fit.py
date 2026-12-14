@@ -369,7 +369,7 @@ def tier2_ncontrib_stability(reps, radius_min, radius_max, history=None):
     comparisons = []
     current_peak_val = float(current_peak)
     for it in history.get('iterations', []):
-        hist_peak = it.get('evaluation', {}).get('peaks', {}).get('main')
+        hist_peak = (it.get('evaluation') or {}).get('peaks', {}).get('main')
         if hist_peak is not None and hist_peak != current_peak_val:
             shift_pct = abs(current_peak_val - hist_peak) / hist_peak * 100
             comparisons.append({
